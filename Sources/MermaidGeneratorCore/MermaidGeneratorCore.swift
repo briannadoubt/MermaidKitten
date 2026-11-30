@@ -245,10 +245,11 @@ public final class TypeCollector: SyntaxVisitor, @unchecked Sendable {
 
         // Collect all known type names for relationship filtering
         let knownTypes = Set(types.map { $0.name })
+        let knownProtocols = Set(types.filter { $0.kind == .protocol }.map { $0.name })
 
         // Add type declarations
         for type in types {
-            lines.append(contentsOf: type.mermaidLines(knownTypes: knownTypes))
+            lines.append(contentsOf: type.mermaidLines(knownTypes: knownTypes, knownProtocols: knownProtocols))
         }
 
         // Add extension relationships
@@ -354,6 +355,10 @@ public struct TypeDeclaration: Sendable {
     }
 
     public func mermaidLines(knownTypes: Set<String>) -> [String] {
+        mermaidLines(knownTypes: knownTypes, knownProtocols: [])
+    }
+
+    func mermaidLines(knownTypes: Set<String>, knownProtocols: Set<String>) -> [String] {
         var lines: [String] = []
 
         // Class definition with stereotype
@@ -396,7 +401,9 @@ public struct TypeDeclaration: Sendable {
         // Add inheritance/conformance relationships
         for inherited in inheritedTypes {
             let relationship: String
-            if knownTypes.contains(inherited) {
+            if kind != .protocol && knownProtocols.contains(inherited) {
+                relationship = "\(name) ..|> \(inherited)"
+            } else if knownTypes.contains(inherited) {
                 relationship = "\(name) --|> \(inherited)"
             } else {
                 relationship = "\(name) ..|> \(inherited)"

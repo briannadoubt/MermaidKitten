@@ -27,7 +27,15 @@ classDiagram
         <<enum>>
         light
     }
+    class Focusable {
+        <<protocol>>
+    }
+    class VectorDrawable {
+        <<protocol>>
+    }
+    VectorDrawable --|> Drawable
     class Board {
     }
     Board --|> Canvas
+    Board ..|> Focusable
     Board ..|> Drawable : conforms
