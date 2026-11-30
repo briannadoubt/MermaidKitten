@@ -72,7 +72,8 @@ public final class TypeCollector: SyntaxVisitor, @unchecked Sendable {
             name: node.name.text,
             inheritedTypes: extractInheritedTypes(from: node.inheritanceClause),
             members: extractMembers(from: node.memberBlock),
-            genericParameters: extractGenericParameters(from: node.genericParameterClause)
+            genericParameters: extractGenericParameters(from: node.genericParameterClause),
+            documentation: extractDocumentation(from: node.leadingTrivia)
         )
         types.append(typeDecl)
         return .visitChildren
@@ -113,6 +114,29 @@ public final class TypeCollector: SyntaxVisitor, @unchecked Sendable {
     }
 
     // MARK: - Extraction Helpers
+
+    private func extractDocumentation(from trivia: Trivia) -> String? {
+        let lines = trivia.flatMap { piece -> [String] in
+            switch piece {
+            case .docLineComment(let text):
+                return [String(text.dropFirst(3)).trimmingCharacters(in: .whitespaces)]
+            case .docBlockComment(let text):
+                return text.dropFirst(3).dropLast(2).split(
+                    omittingEmptySubsequences: false,
+                    whereSeparator: \.isNewline
+                ).map { line in
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    return trimmed.hasPrefix("*")
+                        ? trimmed.dropFirst().trimmingCharacters(in: .whitespaces)
+                        : trimmed
+                }
+            default:
+                return []
+            }
+        }
+        let trimmed = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
 
     private func extractInheritedTypes(from clause: InheritanceClauseSyntax?) -> [String] {
         guard let clause = clause else { return [] }
@@ -311,13 +335,22 @@ public struct TypeDeclaration: Sendable {
     public let inheritedTypes: [String]
     public let members: [MemberDeclaration]
     public let genericParameters: [String]
+    public let documentation: String?
 
-    public init(kind: TypeKind, name: String, inheritedTypes: [String], members: [MemberDeclaration], genericParameters: [String]) {
+    public init(
+        kind: TypeKind,
+        name: String,
+        inheritedTypes: [String],
+        members: [MemberDeclaration],
+        genericParameters: [String],
+        documentation: String? = nil
+    ) {
         self.kind = kind
         self.name = name
         self.inheritedTypes = inheritedTypes
         self.members = members
         self.genericParameters = genericParameters
+        self.documentation = documentation
     }
 
     public func mermaidLines(knownTypes: Set<String>) -> [String] {
@@ -347,6 +380,18 @@ public struct TypeDeclaration: Sendable {
         }
 
         lines.append("    }")
+
+        if let documentation {
+            // Mermaid’s decimal entities keep literal source punctuation inside the note string.
+            let escaped = documentation
+                .replacingOccurrences(of: "#", with: "#35;")
+                .replacingOccurrences(of: "&", with: "#38;")
+                .replacingOccurrences(of: "\"", with: "#34;")
+                .replacingOccurrences(of: "<", with: "#60;")
+                .replacingOccurrences(of: ">", with: "#62;")
+                .replacingOccurrences(of: "\n", with: "<br>")
+            lines.append("    note for \(name) \"\(escaped)\"")
+        }
 
         // Add inheritance/conformance relationships
         for inherited in inheritedTypes {

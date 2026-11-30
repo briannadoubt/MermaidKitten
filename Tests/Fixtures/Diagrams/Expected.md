@@ -17,6 +17,16 @@ classDiagram
         green
         custom(Int)
     }
+    note for Paint "The #34;paint#34; choices.<br>Literal #60;mixed#62; #38; #35;34;."
+    class Finish {
+        <<enum>>
+        matte
+    }
+    note for Finish "A second, block-documented enum.<br>Both kinds should be accepted."
+    class Shade {
+        <<enum>>
+        light
+    }
     class Board {
     }
     Board --|> Canvas
