@@ -18,10 +18,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Swift
-        uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "6.2.3"
+      - name: Select Xcode 26.2 with Swift 6.2.3
+        run: |
+          set -euo pipefail
+          developer_dir=/Applications/Xcode_26.2.app/Contents/Developer
+          test -d "$developer_dir"
+          DEVELOPER_DIR="$developer_dir" xcrun swift --version | grep -F 'Swift version 6.2.3'
+          echo "DEVELOPER_DIR=$developer_dir" >> "$GITHUB_ENV"
 
       - name: Build
         run: swift build -c release --force-resolved-versions --jobs 2
