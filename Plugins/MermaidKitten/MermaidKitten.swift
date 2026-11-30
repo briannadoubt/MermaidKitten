@@ -13,17 +13,11 @@ struct MermaidKitten: CommandPlugin {
     func performCommand(context: PluginContext, arguments: [String]) async throws {
         let tool = try context.tool(named: "MermaidGenerator")
 
-        // Default to the package directory if no arguments provided
-        let targetDirectory: String
-        if arguments.isEmpty {
-            targetDirectory = context.package.directory.string
-        } else {
-            targetDirectory = arguments.first!
-        }
-
+        // Resolve relative inputs and outputs against the consumer package.
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: tool.path.string)
-        process.arguments = [targetDirectory]
+        process.executableURL = tool.url
+        process.currentDirectoryURL = context.package.directoryURL
+        process.arguments = arguments
 
         try process.run()
         process.waitUntilExit()

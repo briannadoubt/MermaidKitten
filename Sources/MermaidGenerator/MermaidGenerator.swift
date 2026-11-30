@@ -16,7 +16,7 @@ struct MermaidGenerator: ParsableCommand {
     )
 
     @Argument(help: "Path to the directory containing Swift files.")
-    var directory: String
+    var directory = "."
 
     @Option(name: .shortAndLong, help: "Output file for the mermaid diagram.")
     var output: String?

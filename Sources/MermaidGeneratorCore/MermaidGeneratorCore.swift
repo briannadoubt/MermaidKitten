@@ -23,7 +23,7 @@ public func generateDiagram(from source: String, title: String = "Class Diagram"
 public func generateDiagram(from files: [URL], title: String = "Class Diagram") throws -> String {
     let collector = TypeCollector()
 
-    for fileURL in files {
+    for fileURL in files.sorted(by: { $0.path < $1.path }) {
         let source = try String(contentsOf: fileURL, encoding: .utf8)
         let syntax = Parser.parse(source: source)
         collector.walk(syntax)
@@ -128,7 +128,18 @@ public final class TypeCollector: SyntaxVisitor, @unchecked Sendable {
         var members: [MemberDeclaration] = []
 
         for member in memberBlock.members {
-            if let varDecl = member.decl.as(VariableDeclSyntax.self) {
+            if let enumCase = member.decl.as(EnumCaseDeclSyntax.self) {
+                for element in enumCase.elements {
+                    let payload = element.parameterClause?.trimmedDescription ?? ""
+                    members.append(MemberDeclaration(
+                        kind: .enumCase,
+                        name: element.name.text + payload,
+                        type: nil,
+                        accessLevel: .internal,
+                        isStatic: false
+                    ))
+                }
+            } else if let varDecl = member.decl.as(VariableDeclSyntax.self) {
                 for binding in varDecl.bindings {
                     guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else { continue }
                     let typeName = binding.typeAnnotation?.type.trimmedDescription
@@ -249,17 +260,26 @@ public enum TypeKind: String, Sendable {
 }
 
 public enum AccessLevel: String, Sendable {
-    case `public` = "+"
-    case `internal` = "~"
-    case `private` = "-"
-    case `fileprivate` = "-"
-    case `open` = "+"
+    case `public`
+    case `internal`
+    case `private`
+    case `fileprivate`
+    case `open`
+
+    public var mermaidSymbol: String {
+        switch self {
+        case .public, .open: "+"
+        case .internal: "~"
+        case .private, .fileprivate: "-"
+        }
+    }
 }
 
 public enum MemberKind: Sendable {
     case property
     case method
     case initializer
+    case enumCase
 }
 
 public struct MemberDeclaration: Sendable {
@@ -278,9 +298,10 @@ public struct MemberDeclaration: Sendable {
     }
 
     public var mermaidLine: String {
-        let staticPrefix = isStatic ? "$" : ""
+        if case .enumCase = kind { return name }
+        let staticSuffix = isStatic ? "$" : ""
         let typeStr = type.map { " \($0)" } ?? ""
-        return "\(accessLevel.rawValue)\(staticPrefix)\(name)\(typeStr)"
+        return "\(accessLevel.mermaidSymbol)\(name)\(typeStr)\(staticSuffix)"
     }
 }
 
@@ -381,13 +402,11 @@ public func --* (lhs: String, rhs: String) -> String {
 }
 
 // MARK: Aggregation
-infix operator o-- : AdditionPrecedence
-public func o-- (lhs: String, rhs: String) -> String {
+public func aggregates(_ lhs: String, _ rhs: String) -> String {
     "\(lhs) o-- \(rhs)"
 }
 
-infix operator --o : AdditionPrecedence
-public func --o (lhs: String, rhs: String) -> String {
+public func aggregatedBy(_ lhs: String, _ rhs: String) -> String {
     "\(lhs) --o \(rhs)"
 }
 
@@ -408,8 +427,7 @@ public func ..> (lhs: String, rhs: String) -> String {
     "\(lhs) ..> \(rhs)"
 }
 
-infix operator <.. : AdditionPrecedence
-public func <.. (lhs: String, rhs: String) -> String {
+public func dependedOnBy(_ lhs: String, _ rhs: String) -> String {
     "\(lhs) <.. \(rhs)"
 }
 
@@ -419,8 +437,7 @@ public func ..|> (lhs: String, rhs: String) -> String {
     "\(lhs) ..|> \(rhs)"
 }
 
-infix operator <|.. : AdditionPrecedence
-public func <|.. (lhs: String, rhs: String) -> String {
+public func realizedBy(_ lhs: String, _ rhs: String) -> String {
     "\(lhs) <|.. \(rhs)"
 }
 

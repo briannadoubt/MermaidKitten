@@ -21,53 +21,61 @@ jobs:
       - name: Setup Swift
         uses: swift-actions/setup-swift@v2
         with:
-          swift-version: "6.0.3"
+          swift-version: "6.2.3"
 
       - name: Build
-        run: swift build -c release
+        run: swift build -c release --force-resolved-versions
 
       - name: Run Tests
-        run: swift test
+        run: swift test --force-resolved-versions
+
+      - name: Verify CLI output against the shared fixture
+        run: Scripts/verify-diagram-fixture.sh
 
       - name: Run MermaidGenerator on itself
         run: |
-          swift run MermaidGenerator Sources --output diagram.md
+          swift run --skip-build -c release MermaidGenerator Sources --output diagram.md
           cat diagram.md
 
   build-linux:
     name: Build & Test (Linux)
     runs-on: ubuntu-latest
     container:
-      image: swiftlang/swift:nightly-main-jammy
+      image: swift:6.2.3-jammy
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Build
-        run: swift build -c release
+        run: swift build -c release --force-resolved-versions
 
       - name: Run Tests
-        run: swift test
+        run: swift test --force-resolved-versions
+
+      - name: Verify CLI output against the shared fixture
+        run: Scripts/verify-diagram-fixture.sh
 
       - name: Run MermaidGenerator on itself
         run: |
-          swift run MermaidGenerator Sources --output diagram.md
+          swift run --skip-build -c release MermaidGenerator Sources --output diagram.md
           cat diagram.md
 
   lint:
     name: Swift Format Check
     runs-on: ubuntu-latest
     container:
-      image: swiftlang/swift:nightly-main-jammy
+      image: swift:6.2.3-jammy
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Check Swift Format
+        shell: bash
         run: |
           # Install swift-format if needed for stricter checks
           # For now, just verify the code compiles with strict concurrency
-          swift build 2>&1 | tee build.log
+          set -o pipefail
+          swift build --force-resolved-versions 2>&1 | tee build.log
           if grep -q "warning:" build.log; then
             echo "Warnings found in build output"
             grep "warning:" build.log
