@@ -25,23 +25,31 @@ struct MermaidGenerator: ParsableCommand {
     var title: String?
 
     func run() throws {
-        let files = getAllSwiftFiles(path: directory)
+        let files = try getAllSwiftFiles(path: directory)
         let diagram = try generateDiagram(from: files, title: title ?? "Class Diagram")
         try write(diagram: diagram)
     }
 
-    private func getAllSwiftFiles(path: String) -> [URL] {
+    private func getAllSwiftFiles(path: String) throws -> [URL] {
         var swiftFiles: [URL] = []
         let fileManager = FileManager.default
         let url = URL(fileURLWithPath: path)
 
+        guard try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
+            throw ValidationError("Input path is not a directory: \(path)")
+        }
+
+        var enumerationError: Error?
         guard let enumerator = fileManager.enumerator(
             at: url,
             includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            options: [.skipsHiddenFiles, .skipsPackageDescendants],
+            errorHandler: { _, error in
+                enumerationError = error
+                return false
+            }
         ) else {
-            print("Failed to get enumerator for directory: \(path)")
-            return swiftFiles
+            throw ValidationError("Failed to enumerate input directory: \(path)")
         }
 
         for case let fileURL as URL in enumerator {
@@ -50,6 +58,9 @@ struct MermaidGenerator: ParsableCommand {
             }
         }
 
+        if let enumerationError {
+            throw enumerationError
+        }
         return swiftFiles
     }
 
